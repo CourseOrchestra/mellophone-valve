@@ -77,6 +77,23 @@ def test_bad_request_maps_to_domain_error(mode_and_mock, response_factory):
     assert exc.value.status_code == 400
 
 
+def test_user_lockout_maps_to_specific_domain_error(mode_and_mock, response_factory):
+    mode, install = mode_and_mock
+    install(
+        response_factory(
+            403,
+            "User expertise@curs.ru is locked out for too many unsuccessful login attempts. Time to unlock: 305 s.",
+        )
+    )
+
+    client = mellophone.Mellophone("http://example.com")
+    with pytest.raises(mellophone.UserLockedOutError) as exc:
+        _call(client, mode, "login", "john", "secret", ses_id="ses-1")
+
+    assert exc.value.status_code == 403
+    assert exc.value.unlock_in_seconds == 305
+
+
 def test_server_error_maps_to_domain_error(mode_and_mock, response_factory):
     mode, install = mode_and_mock
     install(response_factory(500, "server error"))

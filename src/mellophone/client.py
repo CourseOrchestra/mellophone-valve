@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+import re
 import warnings
 import xml.etree.ElementTree as ET
 from http import HTTPStatus
@@ -20,6 +21,7 @@ from .exceptions import (
     ServerError,
     TransportError,
     UnauthorizedError,
+    UserLockedOutError,
 )
 from .structures import RequestArgs, RequestParams
 from .utils import user_to_xml, xml_to_json
@@ -27,16 +29,21 @@ from .utils import user_to_xml, xml_to_json
 try:
     import httpx
 except ImportError:  # pragma: no cover - depends on installed extra
-    httpx = None  # type: ignore[assignment]
+    httpx = None  # type: ignore[assignment]  # ty:ignore[invalid-assignment]
 
 try:
     import requests
 except ImportError:  # pragma: no cover - depends on installed extra
-    requests = None  # type: ignore[assignment]
+    requests = None  # type: ignore[assignment]  # ty:ignore[invalid-assignment]
 
 
 class Mellophone:
     """Единый клиент Mellophone с синхронными и асинхронными методами."""
+
+    _LOCKOUT_RE = re.compile(
+        r"locked out for too many unsuccessful login attempts\.\s*Time to unlock:\s*(\d+)\s*s\.",
+        re.IGNORECASE,
+    )
 
     base_url: str
     token_set_settings: Optional[str]
@@ -129,6 +136,13 @@ class Mellophone:
         return f"{self.base_url}{path}?{urlencode(clean)}"
 
     @staticmethod
+    def _match_lockout_error(response_text: str) -> Optional[int]:
+        match = Mellophone._LOCKOUT_RE.search(response_text)
+        if match is None:
+            return None
+        return int(match.group(1))
+
+    @staticmethod
     def _raise_for_status(response: Any) -> None:
         """Выбрасывает доменное исключение для неуспешных HTTP-статусов."""
         status_code = int(response.status_code)
@@ -139,6 +153,9 @@ class Mellophone:
         if status_code == HTTPStatus.UNAUTHORIZED:
             raise UnauthorizedError(status_code, response_text)
         if status_code == HTTPStatus.FORBIDDEN:
+            unlock_in_seconds = Mellophone._match_lockout_error(response_text)
+            if unlock_in_seconds is not None:
+                raise UserLockedOutError(status_code, response_text, unlock_in_seconds)
             raise ForbiddenError(status_code, response_text)
         if status_code == HTTPStatus.NOT_FOUND:
             raise NotFoundError(status_code, response_text)

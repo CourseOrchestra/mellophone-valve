@@ -13,6 +13,7 @@ from .exceptions import (
     ServerError,
     TransportError,
     UnauthorizedError,
+    UserLockedOutError,
 )
 
 __all__ = [
@@ -22,6 +23,7 @@ __all__ = [
     "BadRequestError",
     "UnauthorizedError",
     "ForbiddenError",
+    "UserLockedOutError",
     "NotFoundError",
     "ServerError",
     "AsyncClientUnavailableError",

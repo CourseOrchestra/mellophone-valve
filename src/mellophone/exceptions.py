@@ -22,6 +22,14 @@ class ForbiddenError(HttpError):
     """Raised for HTTP 403."""
 
 
+class UserLockedOutError(ForbiddenError):
+    """Raised when API reports user lockout after too many failed login attempts."""
+
+    def __init__(self, status_code: int, response_text: str, unlock_in_seconds: int) -> None:
+        self.unlock_in_seconds = unlock_in_seconds
+        super().__init__(status_code, response_text)
+
+
 class NotFoundError(HttpError):
     """Raised for HTTP 404."""
 
@@ -55,6 +63,7 @@ __all__ = [
     "BadRequestError",
     "UnauthorizedError",
     "ForbiddenError",
+    "UserLockedOutError",
     "NotFoundError",
     "ServerError",
     "AsyncClientUnavailableError",
